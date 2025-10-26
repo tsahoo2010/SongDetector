@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Song Detection App</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            font-size: 3em;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+        
+        .card h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 1.8em;
+        }
+        
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #f8f9fa;
+        }
+        
+        .upload-area:hover {
+            background: #e9ecef;
+            border-color: #764ba2;
+        }
+        
+        .upload-area.dragover {
+            background: #e7f3ff;
+            border-color: #667eea;
+        }
+        
+        input[type="file"] {
+            display: none;
+        }
+        
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 8px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: transform 0.2s;
+            font-weight: bold;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        
+        .btn:active {
+            transform: translateY(0);
+        }
+        
+        .file-info {
+            margin-top: 15px;
+            padding: 10px;
+            background: #e9ecef;
+            border-radius: 5px;
+            display: none;
+        }
+        
+        .result {
+            margin-top: 20px;
+            padding: 20px;
+            border-radius: 8px;
+            display: none;
+        }
+        
+        .result.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .result.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-left: 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .song-input {
+            width: 100%;
+            padding: 12px;
+            margin-top: 15px;
+            border: 2px solid #667eea;
+            border-radius: 8px;
+            font-size: 1em;
+        }
+        
+        .songs-list {
+            margin-top: 20px;
+        }
+        
+        .song-item {
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .btn-danger {
+            background: #dc3545;
+            padding: 8px 15px;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎵 Song Detection App</h1>
+            <p>Identify songs from audio clips, just like Shazam!</p>
+        </div>
+        
+        <!-- Upload Song Section -->
+        <div class="card">
+            <h2>📤 Add Song to Database</h2>
+            <div class="upload-area" id="uploadArea">
+                <p>📁 Click or drag audio file here</p>
+                <input type="file" id="uploadFile" accept="audio/*">
+                <br><br>
+                <input type="text" class="song-input" id="songName" placeholder="Enter song name (optional)">
+            </div>
+            <div id="uploadResult" class="result"></div>
+            <button class="btn" onclick="uploadSong()">Upload Song</button>
+        </div>
+        
+        <!-- Identify Song Section -->
+        <div class="card">
+            <h2>🔍 Identify Song</h2>
+            <div class="upload-area" id="identifyArea">
+                <p>🎤 Click or drag audio clip here to identify</p>
+                <input type="file" id="identifyFile" accept="audio/*">
+            </div>
+            <div id="identifyResult" class="result"></div>
+            <button class="btn" onclick="identifySong()">Identify Song</button>
+        </div>
+        
+        <!-- Songs List Section -->
+        <div class="card">
+            <h2>📚 Registered Songs</h2>
+            <div id="songsList" class="songs-list"></div>
+            <button class="btn" onclick="loadSongs()">Refresh List</button>
+        </div>
+    </div>
+    
+    <script>
+        let uploadFile, identifyFile, songName;
+        
+        document.getElementById('uploadFile').addEventListener('change', function(e) {
+            uploadFile = e.target.files[0];
+            document.querySelector('#uploadArea p').textContent = uploadFile ? `📁 ${uploadFile.name}` : '📁 Click or drag audio file here';
+        });
+        
+        document.getElementById('identifyFile').addEventListener('change', function(e) {
+            identifyFile = e.target.files[0];
+            document.querySelector('#identifyArea p').textContent = identifyFile ? `🎤 ${identifyFile.name}` : '🎤 Click or drag audio clip here to identify';
+        });
+        
+        songName = document.getElementById('songName');
+        
+        // Drag and drop
+        ['uploadArea', 'identifyArea'].forEach(id => {
+            const area = document.getElementById(id);
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                area.addEventListener(eventName, preventDefaults, false);
+            });
+            
+            function preventDefaults(e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+            
+            area.addEventListener('drop', function(e) {
+                const dt = e.dataTransfer;
+                const files = dt.files;
+                if (id === 'uploadArea') {
+                    document.getElementById('uploadFile').files = files;
+                    uploadFile = files[0];
+                    document.querySelector('#uploadArea p').textContent = `📁 ${uploadFile.name}`;
+                } else {
+                    document.getElementById('identifyFile').files = files;
+                    identifyFile = files[0];
+                    document.querySelector('#identifyArea p').textContent = `🎤 ${identifyFile.name}`;
+                }
+            });
+        });
+        
+        async function uploadSong() {
+            if (!uploadFile) {
+                showResult('uploadResult', 'Please select a file', 'error');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('file', uploadFile);
+            if (songName.value) {
+                formData.append('name', songName.value);
+            }
+            
+            const btn = event.target;
+            btn.disabled = true;
+            showResult('uploadResult', '<div class="loading"></div> Uploading...', 'success');
+            
+            try {
+                const response = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                if (response.ok) {
+                    showResult('uploadResult', `✅ ${data.message}`, 'success');
+                    loadSongs();
+                } else {
+                    showResult('uploadResult', `❌ ${data.error}`, 'error');
+                }
+            } catch (error) {
+                showResult('uploadResult', `❌ Error: ${error.message}`, 'error');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+        
+        async function identifySong() {
+            if (!identifyFile) {
+                showResult('identifyResult', 'Please select a file', 'error');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('file', identifyFile);
+            
+            const btn = event.target;
+            btn.disabled = true;
+            showResult('identifyResult', '<div class="loading"></div> Identifying...', 'success');
+            
+            try {
+                const response = await fetch('/identify', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                if (data.song) {
+                    showResult('identifyResult', `🎵 Found: <strong>${data.song}</strong>`, 'success');
+                } else {
+                    showResult('identifyResult', '❓ Song not found in database', 'error');
+                }
+            } catch (error) {
+                showResult('identifyResult', `❌ Error: ${error.message}`, 'error');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+        
+        async function loadSongs() {
+            try {
+                const response = await fetch('/songs');
+                const data = await response.json();
+                
+                const list = document.getElementById('songsList');
+                if (data.songs.length === 0) {
+                    list.innerHTML = '<p>No songs in database yet.</p>';
+                } else {
+                    list.innerHTML = data.songs.map(song => `
+                        <div class="song-item">
+                            <span>🎵 ${song.name}</span>
+                            <button class="btn btn-danger" onclick="deleteSong('${song.fingerprint}')">Delete</button>
+                        </div>
+                    `).join('');
+                }
+            } catch (error) {
+                console.error('Error loading songs:', error);
+            }
+        }
+        
+        async function deleteSong(fingerprint) {
+            if (!confirm('Delete this song?')) return;
+            
+            try {
+                const response = await fetch(`/delete/${fingerprint}`, {
+                    method: 'DELETE'
+                });
+                
+                const data = await response.json();
+                if (response.ok) {
+                    alert(data.message);
+                    loadSongs();
+                } else {
+                    alert(data.error);
+                }
+            } catch (error) {
+                alert('Error deleting song');
+            }
+        }
+        
+        function showResult(id, message, type) {
+            const result = document.getElementById(id);
+            result.innerHTML = message;
+            result.className = `result ${type}`;
+            result.style.display = 'block';
+        }
+        
+        // Load songs on page load
+        loadSongs();
+    </script>
+</body>
+</html>
